@@ -1,114 +1,265 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { CalendarDays, Check, Clock3 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Check, Clock3 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Barber, Promotion, Service } from '@/lib/catalog';
-import { addDays, day, localTime, money } from '@/lib/domain';
+import { addDays, BusinessError, day, localTime, longDate, money, phoneNumber } from '@/lib/domain';
 import { api } from '@/lib/client-api';
 import { Button, Feedback } from './ui';
+import './booking-form.css';
 
-type Props={catalog:Service[];team:Barber[];selected?:string;offers?:Promotion[];promotion?:string;maxDays:number;admin?:boolean;today:string};
-export function BookingForm({catalog,team,selected,offers=[],promotion,maxDays,admin,today}:Props) {
-  const [main,setMain]=useState<string[]>(catalog.some(s=>s.id===selected&&!s.addon)?[selected!]:[]);
-  const [addons,setAddons]=useState<string[]>([]);
-  const [barber,setBarber]=useState('');
-  const [date,setDate]=useState(today);
-  const [promo,setPromo]=useState(promotion ?? '');
-  const [slots,setSlots]=useState<string[]|null>(null);
-  const [slot,setSlot]=useState('');
-  const [profile,setProfile]=useState({name:'',phone:'',source:'phone'});
-  const [review,setReview]=useState(false);
-  const [estimate,setEstimate]=useState<{total:number;discount:number;minutes:number}>();
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState('');
-  const [saved,setSaved]=useState<{token:string;code:string}>();
-  const router=useRouter();
-  const path=admin?'/api/admin/':'/api/public/';
-  const ids=[...main,...addons];
-  const selectedLines=catalog.filter(s=>ids.includes(s.id));
-  const eligible=team.filter(t=>selectedLines.every(s=>s.barbers.includes(t.id)));
-  const chosen=eligible.find(t=>t.id===barber) ?? (eligible.length===1?eligible[0]:undefined);
-  const additionOptions=catalog.filter(a=>a.addon && catalog.some(s=>main.includes(s.id)&&s.addons.includes(a.id)));
-  const subtotal=selectedLines.reduce((a,s)=>a+s.price,0);
-  const minutes=selectedLines.reduce((a,s)=>a+s.minutes,0);
-  const offer=offers.find(item=>item.id===promo && item.starts_on<=date && item.ends_on>=date
+export type InitialSchedule = {
+  barberId: string;
+  date: string;
+  slots: string[];
+  selectedSlot?: string;
+  notice?: string;
+};
+
+type Props = {
+  catalog: Service[];
+  team: Barber[];
+  selected?: string;
+  offers?: Promotion[];
+  promotion?: string;
+  maxDays: number;
+  admin?: boolean;
+  today: string;
+  initialSchedule?: InitialSchedule;
+  defaultDate?: string;
+  defaultBarber?: string;
+};
+
+type Estimate = { total: number; minutes: number; discount: number };
+type SavedBooking = { token: string; code: string };
+const steps = ['Servicios', 'Horario', 'Datos', 'Revisión'] as const;
+
+export function BookingForm({catalog, team, selected, offers = [], promotion, maxDays, admin, today, initialSchedule, defaultDate, defaultBarber}: Props) {
+  const initialService = catalog.find(service => service.id === selected && !service.addon);
+  const [serviceIds, setServiceIds] = useState<string[]>(initialService ? [initialService.id] : []);
+  const [barber, setBarber] = useState(initialSchedule?.barberId ?? defaultBarber ?? '');
+  const [date, setDate] = useState(initialSchedule?.date ?? defaultDate ?? today);
+  const [slots, setSlots] = useState<string[] | null>(initialSchedule?.slots ?? null);
+  const [slot, setSlot] = useState(initialSchedule?.selectedSlot ?? '');
+  const [promo, setPromo] = useState(promotion ?? '');
+  const [profile, setProfile] = useState({name:'', phone:'', source:'phone'});
+  const [step, setStep] = useState(initialSchedule?.selectedSlot ? 2 : initialSchedule ? 1 : 0);
+  const [estimate, setEstimate] = useState<Estimate>();
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(initialSchedule?.notice ?? '');
+  const [saved, setSaved] = useState<SavedBooking>();
+  const requestNumber = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (previousStep.current !== step) heading.current?.focus();
+    previousStep.current = step;
+  }, [step]);
+
+  const path = admin ? '/api/admin/' : '/api/public/';
+  const lastDate = addDays(today, maxDays);
+  const lines = catalog.filter(service => serviceIds.includes(service.id));
+  const primary = lines.filter(service => !service.addon);
+  const eligible = team.filter(member => lines.every(service => service.barbers.includes(member.id)));
+  const chosen = eligible.find(member => member.id === barber) ?? (eligible.length === 1 ? eligible[0] : undefined);
+  const additions = catalog.filter(service => service.addon && primary.some(item => item.addons.includes(service.id)));
+  const offer = offers.find(item => item.id === promo && item.starts_on <= date && item.ends_on >= date
     && (!item.weekdays.length || item.weekdays.includes(new Date(date+'T12:00:00Z').getUTCDay()))
-    && item.services.every(id=>ids.includes(id)));
-  const discount=offer?.kind==='percent'?Math.floor(subtotal*offer.amount/100):
-    offer?.kind==='package'?Math.max(0,subtotal-offer.amount):Math.min(subtotal,offer?.amount??0);
-  function resetTime() { setSlots(null);setSlot('');setReview(false);setError(''); }
-  function toggleMain(id:string) {
-    const updated=main.includes(id)?main.filter(item=>item!==id):[...main,id];
-    setMain(updated);
-    setAddons(addons.filter(a=>catalog.some(s=>updated.includes(s.id)&&s.addons.includes(a))));
-    resetTime();
+    && item.services.every(id => serviceIds.includes(id)));
+  const subtotal = lines.reduce((sum, item) => sum + item.price, 0);
+  const minutes = lines.reduce((sum, item) => sum + item.minutes, 0);
+  const discount = offer?.kind === 'percent' ? Math.floor(subtotal * offer.amount / 100)
+    : offer?.kind === 'package' ? Math.max(0, subtotal - offer.amount) : Math.min(subtotal, offer?.amount ?? 0);
+  const total = step === 3 && estimate ? estimate.total : subtotal - discount;
+
+  function compatible(service: Service) {
+    return serviceIds.length < 12 && !service.incompatible.some(id => serviceIds.includes(id))
+      && eligible.some(member => service.barbers.includes(member.id));
   }
-  async function findSlots() {
-    if(!chosen || !ids.length) return;
-    setBusy(true);resetTime();
-    try { setSlots((await api<{slots:string[]}>(path+'slots',{barberId:chosen.id,date,serviceIds:ids,source:profile.source})).slots); }
-    catch(e){setError((e as Error).message);}
-    finally{setBusy(false);}
-  }
-  async function check(e:FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+
+  function toggleService(service: Service) {
+    const next = serviceIds.includes(service.id)
+      ? serviceIds.filter(id => id !== service.id)
+      : [...serviceIds, service.id];
+    const parents = catalog.filter(item => !item.addon && next.includes(item.id));
+    setServiceIds(next.filter(id => parents.some(item => item.id === id || item.addons.includes(id))));
+    setSlot('');
+    setSlots(null);
+    setEstimate(undefined);
     setError('');
-    if (!chosen || !slot || !main.length) {setError('Elige un servicio, un barbero y una hora.');return;}
-    if (promo && !offer) {setError('La promoción elegida no aplica a los servicios o a la fecha.');return;}
-    setBusy(true);
-    try {
-      setEstimate(await api(path+'quote',{...profile,barberId:chosen.id,startsAt:slot,serviceIds:ids,promotionId:promo||undefined}));
-      setReview(true);
-    } catch(e){setError((e as Error).message);}
-    finally{setBusy(false);}
   }
-  async function confirm() {
-    if(!chosen || !slot) return;
-    setBusy(true);setError('');
+
+  async function loadHours(barberId: string | undefined, nextDate: string, keepSlot = '', message = '') {
+    const number = ++requestNumber.current;
+    setSlot('');
+    setSlots(null);
+    setError(message);
+    if (!barberId || !nextDate || nextDate < today || nextDate > lastDate) {
+      setLoadingSlots(false);
+      return;
+    }
+    setLoadingSlots(true);
     try {
-      const result=await api<{token:string;code:string}>(path+'reserve',{...profile,barberId:chosen.id,startsAt:slot,serviceIds:ids,promotionId:promo||undefined,expectedTotal:estimate?.total,expectedMinutes:estimate?.minutes});
-      if(admin){setSaved(result);router.refresh();}else router.push('/cita/'+result.token);
-    } catch(e){setReview(false);setError((e as Error).message);}
-    finally{setBusy(false);}
+      const result = await api<{slots: string[]}>(path+'slots', {
+        barberId, date: nextDate, serviceIds, source: profile.source,
+      });
+      if (number !== requestNumber.current) return;
+      setSlots(result.slots);
+      if (keepSlot && result.slots.includes(keepSlot)) setSlot(keepSlot);
+      else if (keepSlot && !message) setError('Ese horario ya no está disponible. Elige otra hora.');
+    } catch (e) {
+      if (number === requestNumber.current) setError((e as Error).message);
+    } finally {
+      if (number === requestNumber.current) setLoadingSlots(false);
+    }
   }
-  if(saved) return <div className="panel-form"><Feedback message={'Cita registrada · '+saved.code}/><Link className="text-link" href={'/cita/'+saved.token} target="_blank">Abrir comprobante privado</Link><Button className="outline" onClick={()=>{setSaved(undefined);resetTime();setProfile({name:'',phone:'',source:'phone'});}}>Registrar otra cita</Button></div>;
-  if(!catalog.some(s=>!s.addon)||!team.length) return <p className="feedback">La agenda en línea estará disponible al configurar servicios y barberos.</p>;
-  return <form onSubmit={check} className="panel-form">
-    {admin&&<label>Origen<select value={profile.source} disabled={busy} onChange={e=>{setProfile({...profile,source:e.target.value});resetTime();}}><option value="phone">Por teléfono</option><option value="walk_in">Cliente sin cita</option></select></label>}
-    <fieldset disabled={busy}>
-      <legend>Servicios</legend>
-      <div className="choice-list">{catalog.filter(s=>!s.addon).map(s=><label className="choice" key={s.id}>
-        <input type="checkbox" checked={main.includes(s.id)} disabled={!main.includes(s.id)&&(!s.barbers.some(id=>team.some(t=>t.id===id))||s.incompatible.some(id=>main.includes(id)))} onChange={()=>toggleMain(s.id)}/>
-        <span><strong>{s.name}</strong><small>{s.minutes} min</small></span><strong>{money(s.price)}</strong>
-      </label>)}</div>
-    </fieldset>
-    {additionOptions.length>0&&<fieldset disabled={busy}><legend>Adicionales</legend><div className="choice-list">{additionOptions.map(a=><label className="choice" key={a.id}>
-      <input type="checkbox" checked={addons.includes(a.id)} onChange={()=>{setAddons(addons.includes(a.id)?addons.filter(id=>id!==a.id):[...addons,a.id]);resetTime();}}/>
-      <span>{a.name} <small>{a.minutes} min</small></span><strong>{money(a.price)}</strong>
-    </label>)}</div></fieldset>}
-    <fieldset disabled={busy}><legend>Fecha y hora</legend><div className="field-grid">
-      <label>Barbero<select value={chosen?.id??''} onChange={e=>{setBarber(e.target.value);resetTime();}} required>
-        <option value="">Selecciona</option>{eligible.map(t=><option value={t.id} key={t.id}>{t.name}</option>)}
-      </select></label>
-      <label>Fecha<input type="date" min={today} max={addDays(today,maxDays)} value={date} required onChange={e=>{setDate(e.target.value);resetTime();}}/></label>
-    </div>{!eligible.length&&<p className="muted">Ningún barbero realiza esta combinación.</p>}
-    <Button className="outline" disabled={!chosen||!main.length||!date||busy} onClick={findSlots}><CalendarDays size={17}/> {busy?'Consultando…':'Consultar horarios'}</Button>
-    {slots && (!slots.length?<p className="muted">No hay espacios para esta combinación en la fecha seleccionada.</p>:<div className="chips slots">
-      {slots.map(time=><button type="button" aria-pressed={slot===time} key={time} onClick={()=>{setSlot(time);setReview(false);}}>{localTime(time)}</button>)}
-    </div>)}</fieldset>
-    {!!offers.length&&<label>Promoción<select value={promo} disabled={busy} onChange={e=>{setPromo(e.target.value);setReview(false);}}>
-      <option value="">Sin promoción</option>{offers.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
-    </select></label>}
-    <fieldset disabled={busy}><legend>Datos de la cita</legend><div className="field-grid">
-      <label>Nombre<input autoComplete="name" value={profile.name} required minLength={2} maxLength={160} onChange={e=>{setProfile({...profile,name:e.target.value});setReview(false);}}/></label>
-      <label>Teléfono<input type="tel" autoComplete="tel" placeholder="809 000 0000" value={profile.phone} required minLength={8} maxLength={30} onChange={e=>{setProfile({...profile,phone:e.target.value});setReview(false);}}/></label>
-    </div></fieldset>
-    <div className="booking-total"><span><Clock3 size={18}/> {review&&estimate?estimate.minutes:minutes} min</span><strong>{money(review&&estimate?estimate.total:subtotal-discount)}</strong></div>
-    {review&&<div className="review"><h3>Revisa tu cita</h3><p>{profile.name} · {profile.phone}</p><p>{chosen?.name} · {date} · {localTime(slot)}</p><p>{selectedLines.map(s=>s.name).join(', ')}</p>{offer&&<p>{offer.title} · {money(estimate?.discount??discount)} de descuento</p>}</div>}
+
+  function back() {
+    setError('');
+    setStep(step - 1);
+    if (step === 2) void loadHours(chosen?.id, date, slot);
+    if (step === 1) {
+      requestNumber.current++;
+      setLoadingSlots(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving || saved) return;
+    setError('');
+    if (step === 0) {
+      if (!primary.length || !eligible.length) return;
+      setStep(1);
+      await loadHours(chosen?.id, date, slot);
+      return;
+    }
+    if (!chosen || !slot) return;
+    if (step === 1) {
+      if (promo && !offer) {
+        setError('La promoción no aplica a esta fecha o combinación de servicios.');
+        return;
+      }
+      setStep(2);
+      return;
+    }
+    const data = {...profile, barberId: chosen.id, startsAt: slot, serviceIds, promotionId: promo || undefined};
+    setSaving(true);
+    try {
+      if (step === 2) {
+        phoneNumber(profile.phone);
+        const quote = await api<Estimate>(path+'quote', data);
+        setEstimate(quote);
+        setStep(3);
+      } else if (estimate) {
+        const result = await api<SavedBooking>(path+'reserve', {...data, expectedTotal: estimate.total, expectedMinutes: estimate.minutes});
+        setSaved(result);
+        if (admin) router.refresh();
+        else router.push('/cita/'+result.token);
+      }
+    } catch (e) {
+      if (e instanceof BusinessError && e.status === 409) {
+        setStep(1);
+        setEstimate(undefined);
+        await loadHours(chosen.id, date, slot, e.message);
+      } else {
+        setError((e as Error).message);
+        if (step === 3) setStep(2);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (saved) return <div className="panel-form">
+    <Feedback message={'Cita registrada · '+saved.code}/>
+    <Link className="text-link" href={'/cita/'+saved.token} target={admin ? '_blank' : undefined}>Abrir comprobante privado</Link>
+    {admin && <Button className="outline" onClick={() => {
+      setSaved(undefined); setProfile({name:'', phone:'', source:'phone'}); setSlot(''); setSlots(null);
+      setStep(0); setError(''); setEstimate(undefined); setPromo('');
+    }}>Registrar otra cita</Button>}
+  </div>;
+
+  if (!team.length || !catalog.some(service => !service.addon && service.barbers.some(id => team.some(b => b.id === id)))) {
+    return <p className="feedback">La agenda en línea estará disponible al configurar servicios y barberos.</p>;
+  }
+
+  function choice(service: Service) {
+    const checked = serviceIds.includes(service.id);
+    return <label key={service.id} className="booking-choice">
+      <input type="checkbox" checked={checked} disabled={!checked && !compatible(service)} onChange={() => toggleService(service)}/>
+      <span><strong>{service.name}</strong><small>{service.minutes} min</small></span>
+      <span className="choice-price">{money(service.price)}</span>
+    </label>;
+  }
+
+  return <form className="booking-flow panel-form" onSubmit={submit}>
+    <ol className="booking-progress" aria-label="Pasos de la reservación">
+      {steps.map((label, i) => <li key={label} data-complete={i < step} aria-current={i === step ? 'step' : undefined}>{label}</li>)}
+    </ol>
+    <h2 className="booking-heading" ref={heading} tabIndex={-1}>
+      {(admin ? ['Servicios de la cita', 'Horario de la cita', 'Datos del cliente', 'Revisar cita'] : ['Elige tus servicios', 'Elige tu horario', 'Tus datos', 'Revisa tu cita'])[step]}
+    </h2>
+    {step === 0 && <>
+      {admin && <label>Origen<select value={profile.source} onChange={e => {
+        setProfile({...profile, source:e.target.value}); setSlot(''); setSlots(null);
+      }}><option value="phone">Por teléfono</option><option value="walk_in">Cliente sin cita</option></select></label>}
+      <fieldset className="booking-options"><legend className="sr-only">Servicios</legend>
+        {catalog.filter(service => !service.addon).map(choice)}
+      </fieldset>
+      {additions.length > 0 && <fieldset className="booking-options"><legend>Adicionales</legend>{additions.map(choice)}</fieldset>}
+    </>}
+    {step === 1 && <>
+      <div className="field-grid">
+        {eligible.length === 1 ? <div className="booking-barber"><small>Barbero</small><strong>{chosen?.name}</strong></div>
+          : <label>Barbero<select value={chosen?.id ?? ''} onChange={e => {
+            setBarber(e.target.value); void loadHours(e.target.value, date);
+          }} required><option value="">Selecciona un barbero</option>{eligible.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
+        <label>Fecha<input type="date" min={today} max={lastDate} value={date} onChange={e => {
+          setDate(e.target.value); void loadHours(chosen?.id, e.target.value);
+        }} required/></label>
+      </div>
+      {loadingSlots && <p className="muted" role="status">Consultando horarios…</p>}
+      {slots && (slots.length ? <fieldset><legend>Horas disponibles</legend><div className="slots chips booking-slots">
+        {slots.map(time => <button type="button" key={time} aria-pressed={slot === time} onClick={() => { setSlot(time); setError(''); }}>{localTime(time)}</button>)}
+      </div></fieldset> : <p className="muted" role="status">La agenda está llena o cerrada ese día. Prueba con otra fecha.</p>)}
+      {!loadingSlots && slots === null && error && chosen && <Button className="outline" onClick={() => loadHours(chosen.id, date)}>Volver a consultar horarios</Button>}
+      {offers.length > 0 && <label>Promoción<select value={promo} onChange={e => { setPromo(e.target.value); setError(''); }}>
+        <option value="">Sin promoción</option>{offers.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select></label>}
+    </>}
+    {step >= 2 && <div className="booking-itinerary">
+      <strong>{longDate(slot)} · {localTime(slot)}</strong>
+      <span>{lines.map(item => item.name).join(', ')} · {chosen?.name}</span>
+    </div>}
+    {step === 2 && <fieldset className="field-grid" disabled={saving}><legend className="sr-only">Datos de contacto</legend>
+      {admin && initialSchedule && <label>Origen<select value={profile.source} onChange={e => setProfile({...profile,source:e.target.value})}>
+        <option value="phone">Por teléfono</option><option value="walk_in">Cliente sin cita</option>
+      </select></label>}
+      <label>Nombre<input name="name" autoComplete="name" value={profile.name} required minLength={2} maxLength={160} onChange={e => setProfile({...profile, name:e.target.value})}/></label>
+      <label>Teléfono<input name="phone" type="tel" autoComplete="tel" placeholder="809 000 0000" value={profile.phone} required minLength={8} maxLength={30} onChange={e => setProfile({...profile, phone:e.target.value})}/></label>
+    </fieldset>}
+    {step === 3 && <dl className="booking-review">
+      <div><dt>Cliente</dt><dd>{profile.name}</dd></div>
+      <div><dt>Teléfono</dt><dd>{profile.phone}</dd></div>
+      {offer && <div><dt>{offer.title}</dt><dd>−{money(estimate?.discount ?? discount)}</dd></div>}
+    </dl>}
     <Feedback error={error}/>
-    {review?<Button className="wide" disabled={busy} onClick={confirm}><Check size={18}/> {busy?'Guardando…':'Confirmar cita'}</Button>:<Button type="submit" className="wide" disabled={busy||!slot}>{busy?'Consultando…':'Revisar reservación'}</Button>}
+    <div className="booking-footer">
+      {lines.length > 0 && <div className="booking-amount"><span><Clock3 size={15}/> {step === 3 && estimate ? estimate.minutes : minutes} min</span><strong>{money(total)}</strong></div>}
+      <div className="booking-buttons">
+        {step > 0 && <Button className="outline" disabled={saving} onClick={back}>Volver</Button>}
+        <Button type="submit" disabled={saving || (step === 0 && (!primary.length || !eligible.length)) || (step === 1 && (!slot || loadingSlots))}>
+          {step === 3 && <Check size={18}/>}
+          {['Ver horarios', 'Continuar', saving ? 'Consultando…' : 'Revisar reservación', saving ? 'Guardando…' : 'Confirmar cita'][step]}
+        </Button>
+      </div>
+    </div>
   </form>;
 }
 

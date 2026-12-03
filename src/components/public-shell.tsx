@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { CalendarDays, Instagram, MapPin, Phone, Scissors } from 'lucide-react';
 import type { Business } from '@/lib/catalog';
+import { PublicNavigation } from './public-navigation';
 
 export function Mark({name='Yeiker Barber Shop',logo}:{name?:string;logo?:string|null}) {
   return <Link href="/" className="brand" aria-label={name}>
@@ -9,11 +10,11 @@ export function Mark({name='Yeiker Barber Shop',logo}:{name?:string;logo?:string
     {name==='Yeiker Barber Shop' ? <span>YEIKER <small>BARBER SHOP</small></span> : <span>{name}</span>}
   </Link>;
 }
-export function PublicHeader({info}:{info?:Business}) {
+export function PublicHeader({info,booking=false}:{info?:Business;booking?:boolean}) {
   return <header className="site-header"><div className="wrap nav-row">
     <Mark name={info?.name} logo={info?.logo}/>
-    <nav aria-label="Navegación principal"><Link href="/#servicios">Servicios</Link><Link href="/#galeria">Galería</Link><Link href="/#productos">Productos</Link><Link href="/#ubicacion">Ubicación</Link></nav>
-    <Link className="button" href="/reservar"><CalendarDays size={17}/> Reservar cita</Link>
+    <PublicNavigation/>
+    {!booking && <Link className="button header-book" href="/reservar"><CalendarDays size={17}/> Reservar cita</Link>}
   </div></header>;
 }
 export function PublicFooter({info}:{info:Business}) {
@@ -23,7 +24,7 @@ export function PublicFooter({info}:{info:Business}) {
       <a href={info.maps_url} target="_blank" rel="noreferrer"><MapPin size={17}/> Cómo llegar</a>
       {info.phone && <a href={'tel:+'+info.phone}><Phone size={17}/> +{info.phone}</a>}
       {info.instagram && <a href={info.instagram} target="_blank" rel="noreferrer"><Instagram size={17}/> Instagram</a>}
-      <Link href="/admin">Acceso al panel</Link>
+      <Link href="/admin">Panel del personal</Link>
     </div>
   </div></footer>;
 }

@@ -1,16 +1,16 @@
 import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { CalendarDays, Clock3, MapPin, MessageCircle, Navigation, Scissors, Sparkles, WandSparkles } from 'lucide-react';
-import { availability } from '@/lib/booking';
+import { CalendarDays, ChevronRight, MapPin, MessageCircle, Navigation } from 'lucide-react';
+import { suggestedSlots } from '@/lib/booking';
 import { barbers,business,gallery,hours,openNow,products,promotions,services } from '@/lib/catalog';
-import { addDays, dateAt, day, localTime, longDate, money, whatsapp, WEEKDAYS } from '@/lib/domain';
+import { dateAt, day, localTime, longDate, money, whatsapp } from '@/lib/domain';
+import { weeklyHours } from '@/lib/weekly-hours';
 import { PublicFooter, PublicHeader } from '@/components/public-shell';
 import { Gallery } from '@/components/gallery';
 
 export const dynamic='force-dynamic';
 const formatMinute = (min:number)=>min===1440?'12:00 a. m.':localTime(dateAt('2026-01-01',min));
-const icons=[Scissors,WandSparkles,Sparkles];
 
 export async function generateMetadata() {
   const info = await business().catch(()=>null);
@@ -24,27 +24,22 @@ export default async function Home() {
   const info = await business().catch(()=>null);
   if (!info) return <><PublicHeader/><main id="contenido" className="wrap section"><h1>Yeiker Barber Shop</h1><p>El sitio está temporalmente fuera de servicio. Inténtalo más tarde.</p></main></>;
   const [catalog,team,schedule,photos,items,offers]=await Promise.all([
-    services(info.id),barbers(info.id),hours(info.id),gallery(info.id),products(info.id),promotions(info.id),
+    services(info.id),barbers(info.id),hours(info.id,true),gallery(info.id),products(info.id),promotions(info.id),
   ]);
-  const opening=openNow(schedule);
+  const now=new Date();
+  const businessHours=schedule.filter(h=>h.barber_id===null);
+  const opening=openNow(businessHours,now);
   const primary=catalog.filter(item=>!item.addon);
-  const date=day();
+  const date=day(now);
   const activeOffers=offers.filter(o=>o.featured && o.starts_on<=date && (!o.weekdays.length || o.weekdays.includes(dateAt(date,720).getUTCDay())));
   const candidate=primary.find(item=>item.barbers.some(id=>team.some(b=>b.id===id)));
-  const candidateBarber=team.find(b=>candidate?.barbers.includes(b.id));
-  let nextDay=date;
-  let nextSlots:string[]=[];
-  if (candidate && candidateBarber) {
-    const scan = await Promise.all(Array.from({length:Math.min(7,info.max_days+1)},(_,i)=>{
-      const checkDate=addDays(date,i);
-      return availability(info.id,{barberId:candidateBarber.id,date:checkDate,serviceIds:[candidate.id]}).then(({slots})=>({date:checkDate,slots})).catch(()=>({date:checkDate,slots:[] as string[]}));
-    }));
-    const next=scan.find(result=>result.slots.length);
-    if(next){nextDay=next.date;nextSlots=next.slots.slice(0,3);}
-  }
+  const nextSlots=candidate
+    ? await suggestedSlots(info,candidate,team.filter(b=>candidate.barbers.includes(b.id)).map(b=>b.id),schedule,now)
+    : [];
+  const nextDay=nextSlots[0]?.date;
   const style={'--gold':info.accent,'--ink':info.dark} as CSSProperties;
   const schema={'@context':'https://schema.org','@type':'HairSalon',name:info.name,address:info.address,hasMap:info.maps_url,
-    ...(info.phone ? {telephone:'+'+info.phone}:{}),...(!info.demo?{openingHoursSpecification:schedule.map(h=>({'@type':'OpeningHoursSpecification',dayOfWeek:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][h.weekday],opens:clock(h.open_min),closes:clock(h.close_min)}))}:{})};
+    ...(info.phone ? {telephone:'+'+info.phone}:{}),...(!info.demo?{openingHoursSpecification:businessHours.map(h=>({'@type':'OpeningHoursSpecification',dayOfWeek:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][h.weekday],opens:clock(h.open_min),closes:clock(h.close_min)}))}:{})};
   return <div style={style} className="public-site">
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,'\\u003c')}}/>
     <PublicHeader info={info}/>
@@ -53,47 +48,55 @@ export default async function Home() {
         <Image src={info.hero ?? '/hero.webp'} alt="" className="hero-photo" fill sizes="100vw" preload unoptimized={!!info.hero}/>
         <div className="hero-shade"/>
         <div className="wrap hero-copy">
-          <p className="eyebrow"><span/> BARBERÍA EN SANTIAGO</p>
+          <p className="hero-status"><span className={opening?'status-dot open':'status-dot'}/>{businessHours.length ? opening?'Abierto ahora':'Cerrado ahora':'Horario por publicar'}</p>
           <h1>{info.slogan==='Cada detalle cuenta.' ? <>Cada detalle<br/><em>cuenta.</em></> : info.slogan || info.name}</h1>
           <p className="hero-description">{info.description || 'Explora los servicios y consulta la disponibilidad en Santiago de los Caballeros.'}</p>
           <div className="actions"><Link className="button" href="/reservar"><CalendarDays size={19}/> Reserva tu cita</Link>
             {info.whatsapp && <a className="button outline" href={whatsapp(info.whatsapp,'Hola, quisiera información de '+info.name+'.')} target="_blank" rel="noreferrer"><MessageCircle size={19}/> WhatsApp</a>}
           </div>
-          <div className="hero-location"><MapPin size={17}/><span>{info.address}</span></div>
+          <a className="hero-location" href="#ubicacion"><MapPin size={16}/><span>{info.address}</span></a>
         </div>
-        {!info.hero && <small className="photo-credit">Fotografía ilustrativa</small>}
+        {(!info.hero || info.demo) && <small className="photo-credit">{[!info.hero && 'Fotografía ilustrativa',info.demo && 'Catálogo de demostración'].filter(Boolean).join(' · ')}</small>}
       </section>
-      <div className="service-strip"><div className="wrap strip-row">
-        <div className="strip-status"><span className={opening?'status-dot open':'status-dot'}/><div><strong>{schedule.length ? opening?'Abierto ahora':'Cerrado ahora':'Horario por configurar'}</strong>{info.demo && <small>Datos de demostración</small>}</div></div>
-        <div className="strip-slots"><Clock3 size={19}/><div><strong>Próximos horarios</strong><small>{nextSlots.length ? (nextDay===date?'Hoy':longDate(dateAt(nextDay)))+' · '+nextSlots.map(localTime).join('  /  ') : 'Consulta la agenda en línea'}</small></div></div>
-        <Link href="/reservar" className="text-link">Ver disponibilidad</Link>
-      </div></div>
+      {candidate && nextDay && <section aria-labelledby="horas-disponibles" className="service-strip"><div className="wrap strip-row">
+        <div className="strip-title"><h2 id="horas-disponibles">Próximos turnos</h2><p>{candidate.name} · {nextDay===date?'Hoy':longDate(dateAt(nextDay))}</p></div>
+        <div className="suggested-times">{nextSlots.map(slot=>{
+          const params=new URLSearchParams({servicio:candidate.id,barbero:slot.barberId,fecha:slot.date,hora:slot.start});
+          return <Link key={slot.start} prefetch={false} href={'/reservar?'+params.toString()} aria-label={'Reservar '+candidate.name+' el '+longDate(dateAt(slot.date))+' a las '+localTime(slot.start)}>{localTime(slot.start)}</Link>;
+        })}</div>
+      </div></section>}
       <section className="wrap section" id="servicios">
-        <div className="section-heading"><p className="eyebrow">SERVICIOS</p><h2>Elige tu próximo corte.</h2></div>
-        {primary.length ? <div className="service-list">{primary.map((s,i)=>{const Icon=icons[i%icons.length];return <article key={s.id} className="service-row">
-          {s.image ? <Image src={s.image} alt="" width={60} height={60} unoptimized className="thumb"/> : <span className="service-icon"><Icon size={24} strokeWidth={1.5}/></span>}
-          <div><h3>{s.name}</h3><p>{s.description}</p>{s.addons.length>0&&<small>Adicionales · {catalog.filter(a=>s.addons.includes(a.id)).map(a=>a.name).join(', ')}</small>}</div>
-          <div className="service-price"><strong>{money(s.price)}</strong><span><Clock3 size={14}/> {s.minutes} min</span></div>
-          <Link className="button outline" href={'/reservar?servicio='+s.id}>Reservar<span className="sr-only"> {s.name}</span></Link>
-        </article>;})}</div> : <p className="muted">Los servicios se publicarán cuando el negocio configure su catálogo.</p>}
+        <h2 className="section-heading">Servicios y precios</h2>
+        {primary.length ? <div className="service-list">{primary.map(s=>{
+          const extras=catalog.filter(a=>s.addons.includes(a.id));
+          return <article key={s.id}>
+            <Link className="service-row" href={'/reservar?servicio='+s.id} aria-label={'Reservar '+s.name+', '+s.minutes+' minutos, '+money(s.price)}>
+              {s.image && <Image src={s.image} alt="" width={56} height={56} unoptimized className="thumb"/>}
+              <div className="service-copy"><h3>{s.name}</h3><p>{s.description}</p>
+                {extras.length>0 && <small>Adicionales · {extras.map(a=>a.name).join(', ')}</small>}
+              </div>
+              <div className="service-price"><strong>{money(s.price)}</strong><span>{s.minutes} min</span></div>
+              <ChevronRight aria-hidden="true" size={18}/>
+            </Link>
+          </article>;
+        })}</div> : <p className="muted">Los servicios se publicarán cuando el negocio configure su catálogo.</p>}
       </section>
-      {offers.length>0 && <section className="wrap section compact" id="promociones"><div className="section-heading"><p className="eyebrow">PROMOCIONES</p><h2>Ofertas de temporada</h2></div>
+      {offers.length>0 && <section className="wrap section compact" id="promociones"><h2 className="section-heading">Promociones</h2>
         <div className="product-grid">{activeOffers.map(o=><article className="product" key={o.id}><div><h3>{o.title}</h3><p>{o.description}</p><Link className="text-link" href={'/promocion/'+o.id}>Ver promoción</Link></div></article>)}</div>
         <Link className="button outline" href="/promociones">Ver todas las promociones</Link>
       </section>}
-      <section className="wrap section compact" id="galeria"><div className="section-heading"><p className="eyebrow">GALERÍA</p><h2>{info.demo?'Estilos de ejemplo':'Trabajo de barbería'}</h2></div><Gallery items={photos}/></section>
-      <section className="wrap section compact" id="productos"><div className="section-heading"><p className="eyebrow">PRODUCTOS</p><h2>Cuidado personal</h2></div>
-        {items.length ? <><div className="product-grid">{items.map(item=><article className="product" key={item.id}>
+      <section className="wrap section compact" id="galeria"><h2 className="section-heading">{info.demo?'Galería de ejemplo':'Galería de cortes'}</h2><Gallery items={photos}/></section>
+      <section className="wrap section compact" id="productos"><div className="shop-heading"><h2>Productos</h2>{items.length>0&&<Link className="text-link" href="/tienda">Ver tienda</Link>}</div>
+        {items.length ? <div className="product-grid">{items.slice(0,3).map(item=><article className="product" key={item.id}>
           {item.image && <Image src={item.image} alt={item.name} width={360} height={230} unoptimized/>}
           <div><span className="eyebrow">{item.category}</span><h3>{item.name}</h3><p>{item.description}</p><span>{money(item.price)} · {item.stock?'Disponible':'Agotado'}</span></div>
-        </article>)}</div><Link className="button outline" href="/tienda">Ver tienda y carrito</Link></> : <p className="muted">Próximamente podrás consultar el catálogo en línea.</p>}
+        </article>)}</div> : <p className="muted">Próximamente podrás consultar el catálogo en línea.</p>}
       </section>
       <section id="ubicacion" className="location"><div className="wrap section location-grid">
-        <div><p className="eyebrow">VISÍTANOS</p><h2>En Santiago de los Caballeros</h2><p><MapPin size={18}/> {info.address}</p><a className="button" href={info.maps_url} target="_blank" rel="noreferrer"><Navigation size={18}/> Cómo llegar</a></div>
+        <div><h2>Visítanos</h2><p><MapPin size={18}/> {info.address}</p><a className="button" href={info.maps_url} target="_blank" rel="noreferrer"><Navigation size={18}/> Cómo llegar</a></div>
         <div><h3>Horario {info.demo && <small className="muted">de ejemplo</small>}</h3>
-          {schedule.length ? <dl className="hours">{WEEKDAYS.map((name,i)=>{
-            const periods=schedule.filter(h=>h.weekday===i);
-            return <div key={name}><dt>{name}</dt><dd>{periods.length?periods.map(h=>formatMinute(h.open_min)+' – '+formatMinute(h.close_min)).join(' / '):'Cerrado'}</dd></div>;
+          {businessHours.length ? <dl className="hours">{weeklyHours(businessHours).map(({label,periods})=>{
+            return <div key={label}><dt>{label}</dt><dd>{periods.length?periods.map(h=>formatMinute(h.open_min)+' – '+formatMinute(h.close_min)).join(' / '):'Cerrado'}</dd></div>;
           })}</dl> : <p>Horario por publicar.</p>}
         </div>
       </div></section>

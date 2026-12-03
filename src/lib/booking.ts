@@ -1,7 +1,7 @@
-import { business, notify, services, type Hours, type Promotion } from './catalog';
+import { business, notify, services, type Business, type Hours, type Promotion, type Service } from './catalog';
 import { one, rows, transaction, type Sql } from './db';
 import { addDays, BusinessError, dateAt, day, longDate, localTime, phoneNumber, statuses, transitions, type Status } from './domain';
-import { freeSlots, selectServices } from './availability';
+import { firstAvailableDay, freeSlots, selectServices } from './availability';
 import { audit, code, digest, sameBarber, secret, type Actor } from './security';
 
 type SlotInput = {barberId:string; date:string; serviceIds:string[]};
@@ -15,6 +15,28 @@ export type Receipt = {id:string; code:string; status:Status; service:string; ba
 
 export async function lockSchedule(tx: Sql, businessId: number) {
   await rows('SELECT pg_advisory_xact_lock(7618,$1)',[businessId],tx);
+}
+
+// The public preview only needs occupied intervals. Customer details never leave the agenda.
+export async function suggestedSlots(info:Business, service:Service, barberIds:string[], schedule:Hours[], now:Date) {
+  const today=day(now);
+  const days=Math.min(info.max_days+1,7);
+  const entries=await rows<{barber_id:string; starts_at:Date; occupied_until:Date}>(`
+    SELECT barber_id, starts_at, occupied_until FROM calendar_entry
+    WHERE business_id=$1 AND barber_id=ANY($2::uuid[]) AND blocking
+      AND starts_at<$4 AND occupied_until>$3`,
+    [info.id,barberIds,dateAt(today),dateAt(addDays(today,days))]);
+  const calendars=barberIds.map(barberId=>{
+    const personal=schedule.filter(h=>h.barber_id===barberId);
+    return {
+      barberId,
+      windows:personal.length ? personal : schedule.filter(h=>h.barber_id===null),
+      occupied:entries.filter(e=>e.barber_id===barberId).map(e=>({start:+e.starts_at,end:+e.occupied_until})),
+    };
+  });
+  return firstAvailableDay(calendars,{
+    now, minutes:service.minutes, prep:info.preparation, notice:info.min_notice, maxDays:info.max_days,
+  },days);
 }
 
 async function windowsFor(businessId:number, barberId:string, date:string, tx?:Sql) {

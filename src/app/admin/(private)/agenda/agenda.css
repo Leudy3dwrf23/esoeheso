@@ -1,0 +1,14 @@
+.agenda-task {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 47rem);
+}
+.agenda-task > .text-link { justify-self: start; }
+.agenda-calendar .calendar-toolbar { margin-top: 0; }
+.agenda-calendar .chips { margin-block: 0; }
+.agenda-filters { margin-block: .6rem 1rem; border-bottom: 1px solid var(--line); }
+.agenda-filters summary, .free-list summary { padding-block: .7rem; }
+.agenda-filters summary span { color: var(--muted); font-weight: 500; }
+.agenda-filters .filter-row { padding-bottom: 1rem; }
+.free-list > .muted { margin-block: .25rem; }
+.free-list .chips a { min-height: 44px; font-variant-numeric: tabular-nums; }

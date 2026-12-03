@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {freeSlots,selectServices} from '../src/lib/availability';
+import {firstAvailableDay,freeSlots,selectServices} from '../src/lib/availability';
+import {weeklyHours} from '../src/lib/weekly-hours';
 import {dateAt,day,phoneNumber} from '../src/lib/domain';
 import type {Service} from '../src/lib/catalog';
 
@@ -40,4 +41,25 @@ test('una visita sin cita puede comenzar en el minuto actual si cabe en la jorna
   const [first,second]=freeSlots({...base,now,occupied,manual:true,walkIn:true});
   assert.equal(first,dateAt(date,544).toISOString());
   assert.equal(second,dateAt(date,543).toISOString());
+});
+
+test('la portada ofrece las primeras tres horas distintas del equipo en el primer día disponible',()=>{
+  const morning={...window,weekday:4};
+  const next='2026-11-26';
+  const result=firstAvailableDay([
+    {barberId:'a',windows:[morning],occupied:[{start:+dateAt(next,540),end:+dateAt(next,585)}]},
+    {barberId:'b',windows:[morning],occupied:[]},
+  ],base,3);
+  assert.deepEqual(result,[540,555,570].map(n=>({date:next,start:dateAt(next,n).toISOString(),barberId:'b'})));
+  assert.deepEqual(firstAvailableDay([],base,3),[]);
+});
+
+test('el horario semanal agrupa días consecutivos y conserva las pausas entre turnos',()=>{
+  const periods=[1,2,3,4,5].flatMap(weekday=>[
+    {...window,weekday,open_min:840,close_min:1080},{...window,weekday,open_min:540,close_min:780},
+  ]);
+  const result=weeklyHours(periods);
+  assert.deepEqual(result.map(row=>row.label),['Lunes a viernes','Sábado a domingo']);
+  assert.deepEqual(result[0].periods.map(p=>[p.open_min,p.close_min]),[[540,780],[840,1080]]);
+  assert.deepEqual(result[1].periods,[]);
 });

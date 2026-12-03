@@ -17,6 +17,32 @@ export function selectServices(catalog: Service[], ids: string[], barberId: stri
   };
 }
 export type Interval = { start: number; end: number };
+type SlotRules = { minutes:number; prep:number; notice:number; maxDays:number; now:Date };
+
+export function firstAvailableDay(
+  calendars:{barberId:string; windows:Hours[]; occupied:Interval[]}[],
+  rules:SlotRules,
+  days:number,
+) {
+  const today=day(rules.now);
+  for(let offset=0;offset<days;offset++) {
+    const date=addDays(today,offset);
+    const weekday=new Date(date+'T12:00:00Z').getUTCDay();
+    const byTime=new Map<string,string>();
+    for(const calendar of calendars) {
+      const windows=calendar.windows.filter(w=>w.weekday===weekday);
+      const slots=freeSlots({...rules,date,windows,occupied:calendar.occupied});
+      for(const start of slots.slice(0,3)) {
+        if(!byTime.has(start)) byTime.set(start,calendar.barberId);
+      }
+    }
+    if(byTime.size) {
+      return [...byTime.keys()].sort().slice(0,3).map(start=>({date,start,barberId:byTime.get(start)!}));
+    }
+  }
+  return [];
+}
+
 export function freeSlots(options: {
   date: string; windows: Hours[]; occupied: Interval[]; minutes: number; prep: number;
   notice: number; maxDays:number; now: Date; manual?:boolean; walkIn?:boolean;

@@ -31,6 +31,24 @@ El modelo separa negocio, usuarios y sesiones, profesionales y jornadas, cliente
 
 ## Validación y pendientes de puesta en marcha
 
+### Uso diario del panel · 3 de diciembre de 2026
+
+El menú público incluye «Panel del personal». Después de iniciar sesión, la pantalla inicial muestra «Agenda de hoy». En la agenda se puede volver a «Hoy», cambiar entre día, semana y mes o desplegar «Fecha y filtros». El resumen de los filtros activos sigue visible al cerrar los controles.
+
+Una hora libre abre «Nueva cita» con servicio, barbero, fecha y hora seleccionados. La agenda vuelve a comprobar el espacio antes de pedir los datos del cliente. Los formularios de creación de citas y bloqueo tienen su propia pantalla y permiten regresar al período y a los filtros elegidos.
+
+Las referencias fueron el botón «Hoy» y la navegación por períodos de [Google Calendar](https://support.google.com/calendar/answer/6110849?hl=es), y la creación de citas desde un horario disponible de [Square Appointments](https://squareup.com/help/us/en/article/5349-schedule-and-accept-appointments).
+
+En Chromium se verificaron el ingreso al panel desde el menú móvil, las tres vistas, el regreso a hoy, los filtros, la apertura del formulario de bloqueo y la confirmación de una cita desde un espacio libre. Al volver a abrir el enlace ocupado se ofrecieron otros horarios. Se comprobó que la agenda cabe en pantallas de 320, 390, 768 y 1440 px. Queda pendiente observar estas tareas con el personal de la barbería en una jornada real.
+
+### Mejoras de reserva y agenda · 3 de diciembre de 2026
+
+La portada ofrece hasta tres horas distintas para el servicio indicado. Busca en las agendas de los barberos habilitados durante los próximos siete días y respeta el límite de anticipación del negocio. Cada enlace abre la reserva con servicio, barbero y hora seleccionados. El servidor comprueba de nuevo el turno al abrir el enlace, al revisar los datos y al confirmar la cita.
+
+El cliente puede volver a un paso anterior y conservar sus datos. Si otra persona ocupa la hora elegida, la reserva vuelve a mostrar la disponibilidad. En el panel móvil, la próxima atención y la agenda diaria tienen prioridad. Las acciones secundarias, el detalle de cada cita y los indicadores semanales se pueden desplegar.
+
+La verificación en PostgreSQL pasó las 12 pruebas. En Chromium se probó una reserva concurrente durante la confirmación, la selección de otro turno sin perder los datos y la apertura del comprobante. También se verificaron el menú público en 320 px y el panel autenticado en 320, 390, 768 y 1440 px.
+
 Las pruebas cubren cálculo de turnos, exclusiones por superposición, reserva concurrente, permisos de agenda, reprogramación, cotización y promociones, cobros concurrentes, ajustes de inventario, devoluciones y cuadre de caja.
 
 Validación local con PostgreSQL 18, ESLint, TypeScript y la compilación de Next.js. La prueba en Chromium cubrió la galería móvil, la reservación, el comprobante privado, la sesión, el cobro desde la agenda, el pedido para recoger, el CSV y la pantalla sin conexión. El navegador confirmó que la caché de la PWA solo contiene recursos públicos estáticos.
