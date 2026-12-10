@@ -4,7 +4,7 @@
   min-width: 0;
 }
 .workday-header, .workday-section-title, .workday-actions, .workday-meta, .workday-meta > span,
-.workday-menu summary, .workday-menu nav a, .workday-next-time > span, .workday-detail-end {
+.workday-menu summary, .workday-menu nav a, .workday-detail-end {
   display: flex;
   align-items: center;
 }
@@ -18,12 +18,12 @@
   font-size: clamp(2.15rem, 4vw, 3.4rem);
   overflow-wrap: anywhere;
 }
-.workday-date, .workday-meta, .workday-next-time small, .workday-entry-title small,
+.workday-date, .workday-meta,
 .workday-detail > p, .workday-slots small, .workday-counts dt, .workday-amounts dt {
   color: var(--muted);
 }
 .workday-date { margin: 0; font-size: .95rem; }
-.workday-date:first-letter, .workday-next-time small:first-letter { text-transform: uppercase; }
+.workday-date:first-letter { text-transform: uppercase; }
 .workday-meta { flex-wrap: wrap; gap: .75rem; font-size: .85rem; }
 .workday-meta > span { gap: .5rem; }
 .workday-meta > span + span { border-left: 1px solid var(--line); padding-left: .75rem; }
@@ -32,6 +32,7 @@
 .workday-menu summary {
   min-height: 46px; gap: .35rem; padding: .5rem .55rem; list-style: none;
 }
+.workday-menu summary:hover { color: var(--gold); }
 .workday details summary::-webkit-details-marker { display: none; }
 .workday-menu nav {
   position: absolute; right: 0; z-index: 2; width: max-content; max-width: 85vw;
@@ -39,46 +40,56 @@
 }
 .workday-menu nav a { gap: .6rem; min-height: 44px; padding: .4rem .65rem; border-radius: 3px; }
 .workday-menu nav a:hover { background: #302a21; }
-.workday-menu svg, .workday-detail-end, .workday-entry summary > svg { color: var(--muted); }
+.workday-menu svg, .workday-detail-end { color: var(--muted); }
 .workday details[open] > summary > svg:last-child,
 .workday-detail[open] .workday-detail-end > svg { transform: rotate(180deg); }
-.workday-next {
-  display: grid; align-items: center; gap: 1rem; padding: clamp(1rem, 2.4vw, 1.7rem);
-  border: 1px solid #4f4434; border-left: 3px solid var(--gold); border-radius: 7px; background: #211d18;
-}
-.workday-next-time { display: grid; }
-.workday-next-time > span { color: var(--gold); gap: .5rem; font-weight: 700; font-size: .9rem; }
-.workday-next-time time { font: 600 clamp(2.1rem, 4vw, 3.45rem)/1.22 var(--display); }
-.workday-next-person { min-width: 0; overflow-wrap: anywhere; }
-.workday .workday-next h2 { margin: 0; font-size: clamp(1.5rem, 2.7vw, 2.2rem); }
-.workday-next p { margin: .35rem 0 .6rem; color: var(--muted); }
-.workday-next-actions { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
-.workday-next-actions .text-link, .workday-section-title .text-link { font-size: .9rem; }
-.workday .workday-next-empty { grid-template-columns: auto minmax(0, 1fr); }
-.workday-next-empty > svg { color: var(--gold); }
-.workday-next-empty p { margin-bottom: 0; }
 .workday-columns { display: grid; align-items: start; gap: clamp(1.5rem, 4vw, 3.2rem); min-width: 0; }
 .workday-schedule, .workday-summary { min-width: 0; }
-.workday .workday-section-title h2, .workday .workday-summary h2 {
+.workday .workday-summary h2 {
   font-size: clamp(1.45rem, 2.3vw, 1.85rem); margin: 0;
 }
-.workday-section-title { padding-bottom: .85rem; border-bottom: 1px solid var(--line); }
-.workday-empty { color: var(--muted); padding: 1rem 0; margin: 0; }
-.workday-entry, .workday-detail {
-  margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line);
+.workday-section-title { gap: .2rem .6rem; padding-bottom: .6rem; }
+.workday-views { display: flex; flex-wrap: wrap; gap: .3rem; }
+.workday-views a, .workday-section-title > a, .workday-details-button, .workday-entry-actions > .text-link {
+  display: inline-flex; align-items: center; gap: .38rem; min-height: 44px;
+  font-size: .87rem; font-weight: 700; touch-action: manipulation;
 }
-.workday-entry > summary {
-  display: grid; grid-template-columns: minmax(4.8rem, auto) minmax(0, 1fr) auto;
-  align-items: start; gap: .25rem .65rem; list-style: none; padding: .9rem 0;
+.workday-views a { border-radius: 6px; padding: .45rem .55rem; color: var(--muted); }
+.workday-views a span { color: inherit; font-variant-numeric: tabular-nums; }
+.workday-views a[aria-current="page"] { background: var(--gold); color: #14100c; }
+.workday-views a:not([aria-current]):hover { color: var(--paper); background: #29231b; }
+.workday-entries { display: grid; gap: .6rem; }
+.workday-entry {
+  display: grid; gap: .65rem;
+  padding: clamp(.75rem, 2vw, 1.15rem);
+  background: #1b1815; border: 1px solid #3d352c; border-radius: 8px;
 }
-.workday-entry > summary time { font-weight: 700; font-size: .94rem; }
-.workday-entry-title { display: grid; gap: .15rem; overflow-wrap: anywhere; }
-.workday-entry-title small { font-weight: 500; }
-.workday-entry > summary > .tag { grid-column: 2; justify-self: start; }
-.workday-entry > summary > svg { grid-column: 3; grid-row: 1; align-self: center; }
-.workday-entry-body { display: grid; gap: .6rem; justify-items: start; padding: 0 0 1rem; }
+.workday-entry[data-priority="true"] { background: #242019; border-color: #69563f; border-inline-start: 3px solid var(--gold); }
+.workday-entry-next { margin: 0; color: var(--gold); font-size: .85rem; font-weight: 740; }
+.workday-entry-head { display: grid; grid-template-columns: minmax(4.8rem, auto) minmax(0, 1fr); align-items: start; gap: .45rem .75rem; }
+.workday-entry-time { display: grid; gap: .08rem; }
+.workday-entry-time time { font: 615 1.14rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.workday-entry-time small, .workday-entry-title p { color: var(--muted); font-size: .8rem; }
+.workday-entry-title { min-width: 0; overflow-wrap: anywhere; }
+.workday .workday-entry-title h2 { margin: 0; font: 730 1rem/1.25 var(--body); }
+.workday-entry-title p { margin: .2rem 0 0; }
+.workday-entry-head > .tag { grid-column: 2; max-width: 100%; overflow-wrap: anywhere; }
+.workday-entry-head > .tag.in_progress, .workday-entry-head > .tag.arrived { background: #223628; color: #bfe8c7; }
+.workday-entry-actions { display: flex; align-items: start; gap: .4rem .55rem; flex-wrap: wrap; }
+.workday-entry-actions .button, .workday-entry-body .button, .workday-entry-body .text-link { min-height: 44px; }
+.workday-details-button { padding: .35rem .55rem; border-radius: 5px; color: var(--paper); }
+.workday-details-button:hover, .workday-details-button[aria-expanded="true"] { background: #332a20; color: #f0d4ac; }
+.workday-details-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.workday-entry-body:not([hidden]) { display: grid; gap: .6rem; justify-items: start; padding-top: .55rem; border-top: 1px solid var(--line); }
+.workday-entry-body .text-link { display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+.workday-entry-body p.feedback { color: #ffdbd2; }
 .workday-entry-body .inline-details { width: 100%; }
-.workday-entry-body .inline-details summary { min-height: 36px; }
+.workday-entry-body .inline-details summary { min-height: 44px; align-content: center; }
+.workday-empty { color: var(--muted); border-block-start: 1px solid var(--line); padding-top: .6rem; }
+.workday-future { display: flex; align-items: center; gap: .65rem; margin-top: .9rem; padding: .7rem; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; font-size: .87rem; }
+.workday-future strong { display: block; color: var(--paper); }
+.workday-future:hover { border-color: var(--gold); }
+.workday-detail { margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); }
 .workday-counts, .workday-amounts { margin: .8rem 0; }
 .workday-counts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem 1rem; }
 .workday-counts dt, .workday-amounts dt { font-size: .9rem; }
@@ -94,18 +105,14 @@
 .workday-slots small { display: block; }
 .workday-slots p { margin-top: .25rem; }
 
+@media (max-width: 1039px) {
+  html:has(.workday) { scroll-padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+}
 @media (min-width: 520px) {
-  .workday-next { grid-template-columns: auto minmax(0,1fr); }
-  .workday-next-time { padding-right: 1rem; border-right: 1px solid var(--line); }
-  .workday-next-actions { grid-column: 2; }
-  .workday-entry > summary { grid-template-columns: minmax(5.5rem,auto) minmax(0,1fr) auto auto; align-items: center; }
-  .workday-entry > summary > .tag { grid-column: 3; }
-  .workday-entry > summary > svg { grid-column: 4; }
-  .workday-entry-body { padding-left: 6.15rem; }
+  .workday-entry-head { grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) auto; }
+  .workday-entry-head > .tag { grid-column: 3; }
 }
 @media (min-width: 820px) {
   .workday-columns { grid-template-columns: minmax(0,1.8fr) minmax(15rem,1fr); }
-  .workday-next { grid-template-columns: auto minmax(0,1fr) auto; gap: 1.5rem; }
-  .workday-next-actions { grid-column: auto; align-items: flex-end; flex-direction: column; gap: .5rem; }
   .workday-summary { border-left: 1px solid var(--line); padding-left: clamp(1rem, 2.3vw, 2rem); }
 }

@@ -31,6 +31,14 @@ El modelo separa negocio, usuarios y sesiones, profesionales y jornadas, cliente
 
 ## Validación y pendientes de puesta en marcha
 
+### Agenda de hoy en el panel móvil · 10 de diciembre de 2026
+
+El inicio del panel abre en «Agenda de hoy». La atención en curso y la próxima cita aparecen al principio de la lista. Las vistas «Todas», «Activas» y «Cerradas» muestran sus cantidades y se pueden abrir directamente por URL.
+
+Cada cita muestra la hora, el cliente, el servicio, el barbero y el estado. El personal puede confirmar, marcar la llegada, iniciar o finalizar el servicio desde la tarjeta. El propietario puede abrir el cobro o su comprobante. «Detalles» reúne la llamada, la ficha del cliente cuando corresponde, la reprogramación y las acciones que piden confirmación, como cancelar o marcar una ausencia.
+
+Se aplicaron `frontend-design`, `cro` y `web-design-guidelines`. En Chromium se verificaron los filtros, la secuencia de atención, la cita seleccionada en el punto de venta, la cancelación con confirmación y el cambio de fecha. Se revisó el panel de 320 a 1440 px y se abrió «Detalles» con el teclado. Pasaron las 12 pruebas con PostgreSQL, el linter, TypeScript y la compilación. Queda pendiente probar la jornada con el personal en teléfonos físicos.
+
 ### Portada y reserva móvil · 10 de diciembre de 2026
 
 La portada presenta el nombre, la ubicación y los accesos para reservar y consultar los precios. Los próximos turnos muestran el servicio, el precio y la duración antes de pedir los datos del cliente. La foto inicial se identifica como ilustrativa y el panel puede sustituirla. El acceso a WhatsApp aparece junto a la ubicación cuando el negocio configura su número.
