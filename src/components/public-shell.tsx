@@ -5,7 +5,7 @@ import type { Business } from '@/lib/catalog';
 import { PublicNavigation } from './public-navigation';
 
 export function Mark({name='Yeiker Barber Shop',logo}:{name?:string;logo?:string|null}) {
-  return <Link href="/" className="brand" aria-label={name}>
+  return <Link href="/" className="brand" aria-label={name} translate="no">
     {logo ? <Image src={logo} alt="" width={40} height={40} unoptimized/> : <span className="brand-icon"><Scissors size={21}/></span>}
     {name==='Yeiker Barber Shop' ? <span>YEIKER <small>BARBER SHOP</small></span> : <span>{name}</span>}
   </Link>;

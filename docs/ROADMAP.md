@@ -31,6 +31,14 @@ El modelo separa negocio, usuarios y sesiones, profesionales y jornadas, cliente
 
 ## Validación y pendientes de puesta en marcha
 
+### Portada y reserva móvil · 10 de diciembre de 2026
+
+La portada presenta el nombre, la ubicación y los accesos para reservar y consultar los precios. Los próximos turnos muestran el servicio, el precio y la duración antes de pedir los datos del cliente. La foto inicial se identifica como ilustrativa y el panel puede sustituirla. El acceso a WhatsApp aparece junto a la ubicación cuando el negocio configura su número.
+
+La reserva muestra la validación del teléfono al lado del campo, devuelve el foco al número si hay que corregirlo y conserva los datos ya escritos. La galería se abre y cierra con el teclado y devuelve el foco a la foto seleccionada.
+
+Se aplicaron las guías de `frontend-design`, `cro` y `web-design-guidelines`. Se revisó el diseño en Chromium a 390 y 1440 px, el menú a 320 px y el flujo desde un turno de portada hasta su comprobante, con un teléfono inválido y una reserva concurrente. Pasaron las 12 pruebas con PostgreSQL, ESLint, TypeScript y la compilación. Queda pendiente medir el uso con clientes reales.
+
 ### Uso diario del panel · 3 de diciembre de 2026
 
 El menú público incluye «Panel del personal». Después de iniciar sesión, la pantalla inicial muestra «Agenda de hoy». En la agenda se puede volver a «Hoy», cambiar entre día, semana y mes o desplegar «Fecha y filtros». El resumen de los filtros activos sigue visible al cerrar los controles.

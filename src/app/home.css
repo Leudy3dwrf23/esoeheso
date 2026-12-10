@@ -1,0 +1,119 @@
+.home-intro {
+  --warm-surface: #211b16;
+  --warm-line: #524335;
+  padding-top: clamp(1.1rem, 3vw, 3rem);
+}
+.home-hero { display: grid; gap: 1.35rem; align-items: center; }
+.home-hero-copy { min-width: 0; }
+.home-hero h1 {
+  margin-block: .48rem .85rem;
+  color: #f8f2e8;
+  font-size: clamp(3.1rem, 8vw, 6.75rem);
+  font-weight: 640;
+  line-height: 1;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  max-width: 12ch;
+  text-wrap: balance;
+}
+.home-description { max-width: 44ch; font-size: clamp(1rem, 2.5vw, 1.18rem); color: #e0d4c5; }
+.home-slogan { color: var(--muted); }
+.home-description,.home-slogan { overflow-wrap: anywhere; }
+.home-hero .actions { margin-top: 1.1rem; gap: .45rem 1.1rem; }
+.home-hero .button { min-height: 50px; border-radius: 6px; }
+.home-location,.home-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  width: fit-content;
+  max-width: 100%;
+  color: #e5d3bd;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+  text-underline-offset: .25em;
+}
+.home-location:hover,.home-text-link:hover { text-decoration: underline; }
+.home-location svg { color: var(--gold); }
+.home-text-link { font-weight: 700; }
+.home-demo { margin-block: .8rem 0; color: var(--muted); font-size: .85rem; }
+.home-photo {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  height: clamp(174px, 52vw, 330px);
+  background: var(--warm-surface);
+  border-radius: 10px 44px 10px 10px;
+  overflow: clip;
+}
+.home-photo img { object-fit: cover; object-position: center 40%; }
+.home-photo figcaption {
+  position: absolute;
+  inset: auto auto .65rem .65rem;
+  padding: .15rem .45rem;
+  border-radius: 4px;
+  color: #f5e4cb;
+  background: #15100ef2;
+  font-size: .72rem;
+}
+.home-slots {
+  display: grid;
+  gap: .8rem 1.75rem;
+  margin-top: clamp(.8rem, 2.1vw, 1.6rem);
+  padding: clamp(.95rem, 2.5vw, 1.65rem);
+  background: var(--warm-surface);
+  border: 1px solid var(--warm-line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.home-slots h2 { font: 730 1.22rem/1.3 var(--body); }
+.home-slots p { margin: .25rem 0 0; }
+.home-slots p span { display: block; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.home-slot-picker p { margin: 0 0 .35rem; color: #e7dbc9; text-transform: capitalize; font-size: .9rem; }
+.suggested-times { display: flex; flex-wrap: wrap; gap: .45rem; }
+.suggested-times a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+  padding: .45rem .65rem;
+  border: 1px solid #776149;
+  border-radius: 5px;
+  font-size: .9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f1dfc5;
+}
+.suggested-times a:is(:hover,:focus-visible) { color: #15110c; background: #ecd4b2; border-color: #ecd4b2; }
+.home-services { display: grid; gap: 1rem clamp(1.25rem, 4vw, 4rem); }
+.home-services .section-heading { margin: 0; text-wrap: balance; }
+.home-service-arrow {
+  display: grid;
+  place-items: center;
+  flex: 0 0 35px;
+  height: 35px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--gold);
+}
+.service-row:is(:hover,:focus-visible) .home-service-arrow { background: #ecd4b2; border-color: #ecd4b2; color: #15110c; }
+.home-services .service-price { font-variant-numeric: tabular-nums; }
+.home-status { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.home-intro a,.home-services a { touch-action: manipulation; }
+@media (max-width: 520px) {
+  .suggested-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,78px), 1fr)); }
+  .suggested-times a { justify-content: center; padding-inline: .25rem; }
+  .suggested-times a svg { display: none; }
+}
+@media (max-width: 380px) {
+  .suggested-times a { font-size: .84rem; }
+  .home-service-arrow { flex-basis: 28px; height: 28px; }
+  .home-services .service-price { font-size: .92rem; }
+}
+@media (min-width: 760px) {
+  .home-hero { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(1.4rem, 4vw, 4rem); }
+  .home-hero h1 { font-size: clamp(3.5rem, 7.2vw, 6.75rem); }
+  .home-photo { height: clamp(350px, 38vw, 480px); border-radius: 12px 78px 12px 12px; }
+  .home-slots { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; }
+  .home-services { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
+}

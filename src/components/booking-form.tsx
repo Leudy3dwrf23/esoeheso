@@ -50,9 +50,11 @@ export function BookingForm({catalog, team, selected, offers = [], promotion, ma
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(initialSchedule?.notice ?? '');
+  const [phoneError, setPhoneError] = useState('');
   const [saved, setSaved] = useState<SavedBooking>();
   const requestNumber = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const phoneField = useRef<HTMLInputElement>(null);
   const previousStep = useRef(step);
   const router = useRouter();
 
@@ -148,11 +150,19 @@ export function BookingForm({catalog, team, selected, offers = [], promotion, ma
       setStep(2);
       return;
     }
+    if (step === 2) {
+      try {
+        phoneNumber(profile.phone);
+      } catch (error) {
+        setPhoneError((error as Error).message);
+        phoneField.current?.focus();
+        return;
+      }
+    }
     const data = {...profile, barberId: chosen.id, startsAt: slot, serviceIds, promotionId: promo || undefined};
     setSaving(true);
     try {
       if (step === 2) {
-        phoneNumber(profile.phone);
         const quote = await api<Estimate>(path+'quote', data);
         setEstimate(quote);
         setStep(3);
@@ -237,12 +247,18 @@ export function BookingForm({catalog, team, selected, offers = [], promotion, ma
       <strong>{longDate(slot)} · {localTime(slot)}</strong>
       <span>{lines.map(item => item.name).join(', ')} · {chosen?.name}</span>
     </div>}
-    {step === 2 && <fieldset className="field-grid" disabled={saving}><legend className="sr-only">Datos de contacto</legend>
+    {step === 2 && <fieldset className="booking-contact" disabled={saving}><legend className="sr-only">Datos de contacto</legend>
       {admin && initialSchedule && <label>Origen<select value={profile.source} onChange={e => setProfile({...profile,source:e.target.value})}>
         <option value="phone">Por teléfono</option><option value="walk_in">Cliente sin cita</option>
       </select></label>}
       <label>Nombre<input name="name" autoComplete="name" value={profile.name} required minLength={2} maxLength={160} onChange={e => setProfile({...profile, name:e.target.value})}/></label>
-      <label>Teléfono<input name="phone" type="tel" autoComplete="tel" placeholder="809 000 0000" value={profile.phone} required minLength={8} maxLength={30} onChange={e => setProfile({...profile, phone:e.target.value})}/></label>
+      <div>
+        <label>Teléfono<input ref={phoneField} name="phone" type="tel" autoComplete="tel" placeholder="809 000 0000" value={profile.phone} required maxLength={30}
+          aria-invalid={phoneError ? true : undefined} aria-describedby={phoneError ? 'booking-phone-error booking-phone-help' : 'booking-phone-help'}
+          onChange={e => {setProfile({...profile,phone:e.target.value}); setPhoneError('');}}/></label>
+        {phoneError && <p id="booking-phone-error" className="booking-field-error" role="alert">{phoneError}</p>}
+        <small id="booking-phone-help" className="muted">{admin ? 'Puedes usar un número dominicano o incluir el código internacional.' : 'La barbería puede usar este número para contactarte sobre la cita.'}</small>
+      </div>
     </fieldset>}
     {step === 3 && <dl className="booking-review">
       <div><dt>Cliente</dt><dd>{profile.name}</dd></div>
@@ -251,12 +267,12 @@ export function BookingForm({catalog, team, selected, offers = [], promotion, ma
     </dl>}
     <Feedback error={error}/>
     <div className="booking-footer">
-      {lines.length > 0 && <div className="booking-amount"><span><Clock3 size={15}/> {step === 3 && estimate ? estimate.minutes : minutes} min</span><strong>{money(total)}</strong></div>}
+      {lines.length > 0 && <div className="booking-amount" aria-live="polite"><span><Clock3 size={15} aria-hidden="true"/> {step === 3 && estimate ? estimate.minutes : minutes} min</span><strong>{money(total)}</strong></div>}
       <div className="booking-buttons">
         {step > 0 && <Button className="outline" disabled={saving} onClick={back}>Volver</Button>}
         <Button type="submit" disabled={saving || (step === 0 && (!primary.length || !eligible.length)) || (step === 1 && (!slot || loadingSlots))}>
-          {step === 3 && <Check size={18}/>}
-          {['Ver horarios', 'Continuar', saving ? 'Consultando…' : 'Revisar reservación', saving ? 'Guardando…' : 'Confirmar cita'][step]}
+          {step === 3 && <Check size={18} aria-hidden="true"/>}
+          {['Ver horarios', 'Agregar datos', saving ? 'Consultando…' : 'Revisar reservación', saving ? 'Guardando…' : 'Confirmar cita'][step]}
         </Button>
       </div>
     </div>

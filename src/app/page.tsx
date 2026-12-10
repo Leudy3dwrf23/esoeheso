@@ -1,13 +1,14 @@
 import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { CalendarDays, ChevronRight, MapPin, MessageCircle, Navigation } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, ChevronRight, MapPin, MessageCircle, Navigation } from 'lucide-react';
 import { suggestedSlots } from '@/lib/booking';
 import { barbers,business,gallery,hours,openNow,products,promotions,services } from '@/lib/catalog';
 import { dateAt, day, localTime, longDate, money, whatsapp } from '@/lib/domain';
 import { weeklyHours } from '@/lib/weekly-hours';
 import { PublicFooter, PublicHeader } from '@/components/public-shell';
 import { Gallery } from '@/components/gallery';
+import './home.css';
 
 export const dynamic='force-dynamic';
 const formatMinute = (min:number)=>min===1440?'12:00 a. m.':localTime(dateAt('2026-01-01',min));
@@ -44,28 +45,36 @@ export default async function Home() {
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replace(/</g,'\\u003c')}}/>
     <PublicHeader info={info}/>
     <main id="contenido">
-      <section className="hero">
-        <Image src={info.hero ?? '/hero.webp'} alt="" className="hero-photo" fill sizes="100vw" preload unoptimized={!!info.hero}/>
-        <div className="hero-shade"/>
-        <div className="wrap hero-copy">
-          <p className="hero-status"><span className={opening?'status-dot open':'status-dot'}/>{businessHours.length ? opening?'Abierto ahora':'Cerrado ahora':'Horario por publicar'}</p>
-          <h1>{info.slogan==='Cada detalle cuenta.' ? <>Cada detalle<br/><em>cuenta.</em></> : info.slogan || info.name}</h1>
-          <p className="hero-description">{info.description || 'Explora los servicios y consulta la disponibilidad en Santiago de los Caballeros.'}</p>
-          <div className="actions"><Link className="button" href="/reservar"><CalendarDays size={19}/> Reserva tu cita</Link>
-            {info.whatsapp && <a className="button outline" href={whatsapp(info.whatsapp,'Hola, quisiera información de '+info.name+'.')} target="_blank" rel="noreferrer"><MessageCircle size={19}/> WhatsApp</a>}
+      <div className="wrap home-intro">
+        <section className="home-hero" aria-labelledby="barberia">
+          <div className="home-hero-copy">
+            <a className="home-location" href="#ubicacion"><MapPin size={17} aria-hidden="true"/> {info.address}</a>
+            <h1 id="barberia" translate="no">{info.name}</h1>
+            <p className="home-description">{info.description || 'Consulta los servicios, elige tu horario y reserva tu cita en línea.'}</p>
+            {info.slogan && info.slogan !== 'Cada detalle cuenta.' && <p className="home-slogan">{info.slogan}</p>}
+            <div className="actions">
+              <Link className="button" href="/reservar"><CalendarDays size={19} aria-hidden="true"/> Reservar cita</Link>
+              <a className="home-text-link" href="#servicios">Ver precios <ChevronRight size={16} aria-hidden="true"/></a>
+            </div>
+            {info.demo && <p className="home-demo">Servicios y horarios de demostración.</p>}
           </div>
-          <a className="hero-location" href="#ubicacion"><MapPin size={16}/><span>{info.address}</span></a>
-        </div>
-        {(!info.hero || info.demo) && <small className="photo-credit">{[!info.hero && 'Fotografía ilustrativa',info.demo && 'Catálogo de demostración'].filter(Boolean).join(' · ')}</small>}
-      </section>
-      {candidate && nextDay && <section aria-labelledby="horas-disponibles" className="service-strip"><div className="wrap strip-row">
-        <div className="strip-title"><h2 id="horas-disponibles">Próximos turnos</h2><p>{candidate.name} · {nextDay===date?'Hoy':longDate(dateAt(nextDay))}</p></div>
-        <div className="suggested-times">{nextSlots.map(slot=>{
-          const params=new URLSearchParams({servicio:candidate.id,barbero:slot.barberId,fecha:slot.date,hora:slot.start});
-          return <Link key={slot.start} prefetch={false} href={'/reservar?'+params.toString()} aria-label={'Reservar '+candidate.name+' el '+longDate(dateAt(slot.date))+' a las '+localTime(slot.start)}>{localTime(slot.start)}</Link>;
-        })}</div>
-      </div></section>}
-      <section className="wrap section" id="servicios">
+          <figure className="home-photo">
+            <Image src={info.hero ?? '/hero.webp'} alt="" fill sizes="(max-width: 759px) 92vw, 52vw" preload unoptimized={!!info.hero}/>
+            {!info.hero && <figcaption>Fotografía ilustrativa</figcaption>}
+          </figure>
+        </section>
+        {candidate && nextDay && <section aria-labelledby="horas-disponibles" className="home-slots">
+          <div><h2 id="horas-disponibles">Próximos turnos</h2><p>{candidate.name} <span>{money(candidate.price)} · {candidate.minutes} min</span></p></div>
+          <div className="home-slot-picker">
+            <p>{nextDay===date?'Hoy':longDate(dateAt(nextDay))}</p>
+            <div className="suggested-times">{nextSlots.map(slot=>{
+              const params=new URLSearchParams({servicio:candidate.id,barbero:slot.barberId,fecha:slot.date,hora:slot.start});
+              return <Link key={slot.start} prefetch={false} href={'/reservar?'+params.toString()} aria-label={'Reservar '+candidate.name+' el '+longDate(dateAt(slot.date))+' a las '+localTime(slot.start)}>{localTime(slot.start)}<ArrowUpRight size={14} aria-hidden="true"/></Link>;
+            })}</div>
+          </div>
+        </section>}
+      </div>
+      <section className="wrap section home-services" id="servicios">
         <h2 className="section-heading">Servicios y precios</h2>
         {primary.length ? <div className="service-list">{primary.map(s=>{
           const extras=catalog.filter(a=>s.addons.includes(a.id));
@@ -76,7 +85,7 @@ export default async function Home() {
                 {extras.length>0 && <small>Adicionales · {extras.map(a=>a.name).join(', ')}</small>}
               </div>
               <div className="service-price"><strong>{money(s.price)}</strong><span>{s.minutes} min</span></div>
-              <ChevronRight aria-hidden="true" size={18}/>
+              <span className="home-service-arrow"><ArrowUpRight aria-hidden="true" size={19}/></span>
             </Link>
           </article>;
         })}</div> : <p className="muted">Los servicios se publicarán cuando el negocio configure su catálogo.</p>}
@@ -93,8 +102,14 @@ export default async function Home() {
         </article>)}</div> : <p className="muted">Próximamente podrás consultar el catálogo en línea.</p>}
       </section>
       <section id="ubicacion" className="location"><div className="wrap section location-grid">
-        <div><h2>Visítanos</h2><p><MapPin size={18}/> {info.address}</p><a className="button" href={info.maps_url} target="_blank" rel="noreferrer"><Navigation size={18}/> Cómo llegar</a></div>
+        <div><h2>Visítanos</h2><p><MapPin size={18} aria-hidden="true"/> {info.address}</p>
+          <div className="actions">
+            <a className="button" href={info.maps_url} target="_blank" rel="noreferrer"><Navigation size={18} aria-hidden="true"/> Cómo llegar</a>
+            {info.whatsapp && <a className="button outline" href={whatsapp(info.whatsapp,'Hola, quisiera información de '+info.name+'.')} target="_blank" rel="noreferrer"><MessageCircle size={19} aria-hidden="true"/> WhatsApp</a>}
+          </div>
+        </div>
         <div><h3>Horario {info.demo && <small className="muted">de ejemplo</small>}</h3>
+          {businessHours.length > 0 && <p className="home-status"><span className={opening?'status-dot open':'status-dot'} aria-hidden="true"/>{opening?'Abierto ahora':'Cerrado ahora'}</p>}
           {businessHours.length ? <dl className="hours">{weeklyHours(businessHours).map(({label,periods})=>{
             return <div key={label}><dt>{label}</dt><dd>{periods.length?periods.map(h=>formatMinute(h.open_min)+' – '+formatMinute(h.close_min)).join(' / '):'Cerrado'}</dd></div>;
           })}</dl> : <p>Horario por publicar.</p>}
