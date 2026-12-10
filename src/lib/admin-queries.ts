@@ -24,15 +24,29 @@ export function clientVisits(id:number,clientId:string) {
     FROM appointment a JOIN calendar_entry ce ON ce.id=a.id JOIN barber b ON b.id=ce.barber_id
     WHERE ce.business_id=$1 AND a.client_id=$2 ORDER BY ce.starts_at DESC LIMIT 150`,[id,clientId]);
 }
-export type Sale={id:string;code:string;total:number;discount:number;created_at:Date;void_at:Date|null;void_reason:string|null;client:string|null;lines:string;payments:string};
+export type Sale={id:string;code:string;total:number;discount:number;created_at:Date;void_at:Date|null;void_reason:string|null;client:string|null;lines:string;payments:string;appointment_id:string|null;appointment_at:Date|null};
 export function sales(id:number,clientId?:string,saleId?:string) {
-  return rows<Sale>(`SELECT s.*,c.name client,
+  return rows<Sale>(`SELECT s.*,c.name client,e.starts_at appointment_at,
     (SELECT string_agg(quantity||' × '||name,', ' ORDER BY name) FROM sale_line WHERE sale_id=s.id) lines,
     (SELECT string_agg(CASE method WHEN 'cash' THEN 'Efectivo' WHEN 'transfer' THEN 'Transferencia' ELSE 'Tarjeta' END,', ' ORDER BY method)
       FROM payment WHERE sale_id=s.id) payments
-    FROM sale s LEFT JOIN client c ON c.id=s.client_id WHERE s.business_id=$1
+    FROM sale s LEFT JOIN client c ON c.id=s.client_id
+    LEFT JOIN calendar_entry e ON e.id=s.appointment_id AND e.business_id=s.business_id WHERE s.business_id=$1
     AND ($2::uuid IS NULL OR s.client_id=$2) AND ($3::uuid IS NULL OR s.id=$3)
     ORDER BY s.created_at DESC LIMIT 100`,[id,clientId??null,saleId??null]);
+}
+export function appointmentCharge(businessId:number, appointmentId:string) {
+  return one<{id:string;code:string;client:string;services:string;starts_at:Date;total:number;sale_id:string|null}>(`
+    SELECT a.id,a.code,c.name client,e.starts_at,
+      (SELECT string_agg(name, ', ' ORDER BY name) FROM appointment_line WHERE appointment_id=a.id) services,
+      (COALESCE((SELECT sum(price) FROM appointment_line WHERE appointment_id=a.id),0)-a.discount)::int total,
+      (SELECT id FROM sale WHERE business_id=$1 AND appointment_id=a.id AND void_at IS NULL) sale_id
+    FROM appointment a JOIN calendar_entry e ON e.id=a.id JOIN client c ON c.id=a.client_id
+    WHERE e.business_id=$1 AND a.id=$2 AND a.status='completed'`,
+    [businessId,appointmentId]);
+}
+export async function hasOpenCash(businessId:number) {
+  return !!await one('SELECT 1 FROM cash_session WHERE business_id=$1 AND closed_at IS NULL',[businessId]);
 }
 export function saleDetails(id:string) {
   return Promise.all([

@@ -1,35 +1,75 @@
 import Link from 'next/link';
-import { ReceiptText, Wallet } from 'lucide-react';
-import { clients,orders,sales } from '@/lib/admin-queries';
+import { redirect } from 'next/navigation';
+import { ChevronLeft, ReceiptText, Wallet } from 'lucide-react';
+import { appointmentCharge, clients, hasOpenCash, orders, sales } from '@/lib/admin-queries';
 import { products,services } from '@/lib/catalog';
 import { cashHistory } from '@/lib/commerce';
-import { one } from '@/lib/db';
+import { appointmentAgendaHref } from '@/lib/agenda-links';
 import { localTime,longDate,money } from '@/lib/domain';
 import { pageActor } from '@/lib/page-auth';
 import { uuid } from '@/lib/validation';
 import { AdminAction,EditForm } from '@/components/admin-forms';
 import { Pos } from '@/components/pos';
+import './checkout.css';
 export const metadata={title:'Ventas'};
 const orderLabels:Record<string,string>={pending:'Pendiente',ready:'Listo',collected:'Recogido',cancelled:'Cancelado'};
+
+async function AppointmentCheckout({businessId,id}: {businessId:number; id:string}) {
+  const appointment=uuid.safeParse(id).success ? await appointmentCharge(businessId,id) : null;
+  if (appointment?.sale_id) redirect('/admin/ventas/'+appointment.sale_id);
+
+  return <div className="checkout-layout" id="nueva">
+    <Link className="checkout-back text-link" href={appointment ? appointmentAgendaHref(appointment.id,appointment.starts_at) : '/admin'}>
+      <ChevronLeft size={17} aria-hidden="true"/> Volver a la agenda
+    </Link>
+    <h1>Cobrar cita</h1>
+    {appointment ? <AppointmentPayment businessId={businessId} appointment={appointment}/>
+      : <p className="feedback">No encontramos una cita completada para cobrar. Revisa su estado en la agenda.</p>}
+  </div>;
+}
+
+async function AppointmentPayment({businessId,appointment}: {
+  businessId:number; appointment:NonNullable<Awaited<ReturnType<typeof appointmentCharge>>>;
+}) {
+  const opened=await hasOpenCash(businessId);
+  const [catalog,items]=opened ? await Promise.all([services(businessId),products(businessId)]) : [[],[]];
+  return <section className="admin-card appointment-checkout" aria-labelledby="checkout-client">
+    <header className="checkout-client">
+      <div>
+        <h2 id="checkout-client">{appointment.client}</h2>
+        {appointment.services && <p>{appointment.services}</p>}
+      </div>
+      <small className="muted">{appointment.code}</small>
+    </header>
+    {opened ? <Pos key={appointment.id} catalog={catalog.filter(s=>!s.addon)} products={items.filter(s=>s.stock>0)}
+      clients={[]} source={{id:appointment.id,label:appointment.code,total:appointment.total,kind:'appointment'}}/>
+      : <>
+        <div className="checkout-total"><span>Total de la cita</span><strong>{money(appointment.total)}</strong></div>
+        <h3>Caja cerrada</h3>
+        <p className="muted">Ingresa el efectivo inicial para abrir la caja y seguir con este cobro.</p>
+        <EditForm action="cash-open" label="Abrir caja" message="Caja abierta." fields={[
+          {name:'amount',label:'Fondo inicial (RD$)',type:'money',min:0,value:0,required:true},
+        ]}/>
+      </>}
+  </section>;
+}
+
 export default async function Page({searchParams}:{searchParams:Promise<{cita?:string;pedido?:string}>}){
   const actor=await pageActor(true);
   const {cita,pedido}=await searchParams;
   const bid=actor.business_id;
-  const [catalog,items,customers,history,pickups,cash,appointment]=await Promise.all([
+  if (cita) return <AppointmentCheckout businessId={bid} id={cita}/>;
+  const [catalog,items,customers,history,pickups,cash]=await Promise.all([
     services(bid),products(bid),clients(bid),sales(bid),orders(bid),cashHistory(bid),
-    uuid.safeParse(cita).success?one<{id:string;label:string;total:number}>(`SELECT a.id,'Cita '||a.code||' · '||c.name label,
-      ((SELECT sum(price) FROM appointment_line WHERE appointment_id=a.id)-a.discount)::int total
-      FROM appointment a JOIN calendar_entry e ON e.id=a.id JOIN client c ON c.id=a.client_id
-      WHERE a.id=$1 AND e.business_id=$2 AND a.status='completed' AND NOT EXISTS(SELECT 1 FROM sale s WHERE s.appointment_id=a.id AND s.void_at IS NULL)`,[cita,bid]):null,
   ]);
   const order=pickups.find(p=>p.id===pedido&&['pending','ready'].includes(p.status));
-  const source=appointment?{...appointment,kind:'appointment' as const}:order?{id:order.id,label:'Pedido '+order.code,total:Number(order.total),kind:'order' as const}:undefined;
+  const source=order?{id:order.id,label:'Pedido '+order.code,total:Number(order.total),kind:'order' as const}:undefined;
   const opened=cash[0]&&!cash[0].closed_at?cash[0]:null;
   return <>
     <div className="admin-heading"><h1>Ventas y caja</h1><Link className="button" href="#nueva"><ReceiptText size={19}/> Nueva venta</Link></div>
     <div className="dash-grid">
       <section className="admin-card" id="nueva"><h2>Punto de venta</h2>
-        {(cita||pedido)&&!source?<p className="feedback">No encontramos una cita o un pedido pendiente de cobro. <Link className="text-link" href="/admin/ventas#nueva">Volver a ventas</Link></p>
+        {pedido&&!source?<p className="feedback">No encontramos un pedido pendiente de cobro. <Link className="text-link" href="/admin/ventas#nueva">Volver a ventas</Link></p>
         :opened?<Pos key={source?.id??'counter'} catalog={catalog.filter(s=>!s.addon)} products={items.filter(p=>p.stock>0)} clients={customers} source={source}/>
         :<><p>Abre una caja para registrar ventas y cobros.</p><Link href="#caja" className="text-link">Abrir caja</Link></>}
       </section>

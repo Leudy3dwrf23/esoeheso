@@ -35,7 +35,7 @@ function Upload({field,setImage,disabled}:{field:Field;setImage:(path:string|nul
     {marked&&<small>La imagen se subirá al guardar.</small>}
   </div>;
 }
-export function EditForm({action,fields,base={},label='Guardar',message='Cambios guardados.',reset=false}:{action:string;fields:Field[];base?:Record<string,unknown>;label?:string;message?:string;reset?:boolean}) {
+export function EditForm({action,fields,base={},label='Guardar',message='Cambios guardados.',reset=false,confirm}:{action:string;fields:Field[];base?:Record<string,unknown>;label?:string;message?:string;reset?:boolean;confirm?:string}) {
   const router=useRouter();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -43,7 +43,9 @@ export function EditForm({action,fields,base={},label='Guardar',message='Cambios
   const [removed,setRemoved]=useState<Record<string,boolean>>({});
   const [uploaded,setUploaded]=useState<Record<string,{file:File;image:string}>>({});
   async function submit(e:FormEvent<HTMLFormElement>){
-    e.preventDefault();setBusy(true);setError('');setSuccess('');
+    e.preventDefault();
+    if (confirm && !window.confirm(confirm)) return;
+    setBusy(true);setError('');setSuccess('');
     const form=e.currentTarget;
     const data=new FormData(form);
     const values={...base};

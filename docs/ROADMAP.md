@@ -31,6 +31,14 @@ El modelo separa negocio, usuarios y sesiones, profesionales y jornadas, cliente
 
 ## Validación y pendientes de puesta en marcha
 
+### Cobro de citas desde el celular · 10 de diciembre de 2026
+
+«Registrar cobro» abre una pantalla con el cliente, los servicios y el total de la cita. Se elige el método de pago antes de registrar el cobro. Los productos, servicios adicionales y descuentos están en una sección desplegable. El pago combinado muestra cuánto falta o sobra. Si la caja está cerrada, se puede abrir y continuar desde la misma cita.
+
+El comprobante interno se abre al registrar el cobro. Muestra el total, el código, los conceptos y los métodos usados. Se puede imprimir y volver a la cita en la agenda. Si la cita ya tiene un cobro, el enlace abre el comprobante existente. Los cobros y comprobantes requieren sesión de propietario.
+
+Se aplicaron `frontend-design`, `cro` y `web-design-guidelines`. En Chromium se comprobó la apertura de caja, el pago por transferencia, un pago combinado con descuento, un reintento desde una segunda pestaña, la vista de impresión y el regreso a la agenda. Se revisó el ancho de 320 a 1440 px y el acceso al comprobante con y sin sesión. Pasaron las 12 pruebas con PostgreSQL, el linter, TypeScript y la compilación. Queda pendiente probar la impresión con los dispositivos del local.
+
 ### Agenda de hoy en el panel móvil · 10 de diciembre de 2026
 
 El inicio del panel abre en «Agenda de hoy». La atención en curso y la próxima cita aparecen al principio de la lista. Las vistas «Todas», «Activas» y «Cerradas» muestran sus cantidades y se pueden abrir directamente por URL.

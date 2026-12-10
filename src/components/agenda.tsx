@@ -22,8 +22,8 @@ type AgendaProps = { item: Appointment; owner: boolean; maxDays: number };
 
 function PaymentLink({ item }: { item: Appointment }) {
   return item.sale_id
-    ? <Link className="text-link" href={'/admin/ventas/' + item.sale_id}>Ver comprobante</Link>
-    : <Link className="button small" href={'/admin/ventas?cita=' + item.id + '#nueva'}>Registrar cobro</Link>;
+    ? <Link className="text-link appointment-payment-link" href={'/admin/ventas/' + item.sale_id}>Ver comprobante</Link>
+    : <Link className="button small appointment-payment-link" href={'/admin/ventas?cita=' + item.id}>Registrar cobro</Link>;
 }
 
 function EntryControls({ item, owner, maxDays, quickStatus, paymentOutside }: AgendaProps & {
@@ -49,7 +49,7 @@ export function WorkdayEntry({ item, owner, maxDays, priority }: AgendaProps & {
   const quickStatus = item.status ? transitions[item.status].find(status => status !== 'cancelled' && status !== 'no_show') : undefined;
   const showPayment = owner && item.status === 'completed';
   const action = quickStatus ? <StatusAction id={item.id} status={quickStatus} primary/> : showPayment ? <PaymentLink item={item}/> : undefined;
-  return <article className="workday-entry" aria-labelledby={'nombre-' + item.id} data-priority={!!priority}>
+  return <article className="workday-entry" id={isBlock ? undefined : 'cita-'+item.id} aria-labelledby={'nombre-' + item.id} data-priority={!!priority}>
     {priority && <p className="workday-entry-next">{priority}</p>}
     <div className="workday-entry-head">
       <div className="workday-entry-time">

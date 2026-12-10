@@ -214,6 +214,7 @@ legend { display: block; padding: 0; font-weight: 730; font-size: .98rem; margin
 .agenda-time small { width: 100%; color: var(--muted); }
 .agenda-details > .actions,.agenda-details > .button { margin-top: .5rem; }
 .agenda-details .phone { display: inline-flex; align-items: center; gap: .3rem; font-size: .88rem; }
+.agenda-details .appointment-payment-link { display: inline-flex; align-items: center; min-height: 44px; }
 .appointment-tags { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-block: .45rem; font-size: .89rem; }
 .inline-action { display: inline-grid; gap: .35rem; }
 .inline-details { margin-block: .6rem; padding-block: .4rem 0; }
